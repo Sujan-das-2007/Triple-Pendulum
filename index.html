@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Triple Pendulum</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+        #controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .slider-container label {
+            width: 120px;
+        }
+    </style>
+</head>
+<body>
+    <div id="controls">
+        <div class="slider-container">
+            <label for="speedSlider">Animation Speed:</label>
+            <input type="range" id="speedSlider" min="1" max="100" value="10">
+        </div>
+        <div class="slider-container">
+            <label for="densitySlider">Trail Density:</label>
+            <input type="range" id="densitySlider" min="1" max="100" value="30">
+        </div>
+    </div>
+    <canvas id="pendulumCanvas"></canvas>
+    <script>
+        const canvas = document.getElementById('pendulumCanvas');
+        const ctx = canvas.getContext('2d');
+        const speedSlider = document.getElementById('speedSlider');
+        const densitySlider = document.getElementById('densitySlider');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+
+        window.addEventListener('resize', () => {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        });
+
+        const G = 9.81;
+        const L1 = 150;
+        const L2 = 150;
+        const L3 = 150;
+        const M1 = 10;
+        const M2 = 10;
+        const M3 = 10;
+
+        let timeStep = 0.1;
+        let trailFadeAlpha = 0.2;
+
+        let a1 = Math.PI / 2;
+        let a2 = Math.PI / 2.001;
+        let a3 = Math.PI / 2.002;
+        let a1_v = 0;
+        let a2_v = 0;
+        let a3_v = 0;
+
+        const origin = { x: width / 2, y: height / 4 };
+        const trails = [[], [], []];
+        
+        const maxTrailLength = 300;
+
+        const colors = [
+            '#00ffff',
+            '#ff00ff',
+            '#ffff00'
+        ];
+
+        speedSlider.addEventListener('input', (e) => {
+            timeStep = parseFloat(e.target.value) / 200; 
+        });
+
+        densitySlider.addEventListener('input', (e) => {
+            trailFadeAlpha = parseFloat(e.target.value) / 100;
+        });
+
+        function animate() {
+            ctx.fillStyle = `rgba(0, 0, 0, ${trailFadeAlpha})`;
+            ctx.fillRect(0, 0, width, height);
+
+            const a1a = a1, a2a = a2, a3a = a3;
+            const a1v = a1_v, a2v = a2_v, a3v = a3_v;
+            const l1 = L1, l2 = L2, l3 = L3;
+            const m1 = M1, m2 = M2, m3 = M3;
+            
+            const a1_a_num = -G * (2 * m1 + m2 + m3) * Math.sin(a1a) - m2 * G * Math.sin(a1a - 2 * a2a) - m3 * G * Math.sin(a1a - 2 * a3a) - 2 * m2 * l2 * a2v * a2v * Math.sin(a1a - a2a) - 2 * m3 * l3 * a3v * a3v * Math.sin(a1a - a3a);
+            const a1_a_den = l1 * (2 * m1 + m2 + m3);
+            let a1_a = a1_a_num / a1_a_den;
+
+            const a2_a_num = 2 * Math.sin(a1a - a2a) * (a1v * a1v * l1 * (m1 + m2 + m3) + G * (m1 + m2 + m3) * Math.cos(a1a) + a2v * a2v * l2 * m2 * Math.cos(a1a - a2a) + a3v * a3v * l3 * m3 * Math.cos(a1a - a3a));
+            const a2_a_den = l2 * (2 * m1 + 2 * m2 + m3 - m3 * Math.cos(2 * a1a - 2 * a2a));
+            let a2_a = a2_a_num / a2_a_den;
+
+            const a3_a_num = 2 * Math.sin(a2a - a3a) * (a2v * a2v * l2 * (m2 + m3) + G * (m2 + m3) * Math.cos(a2a) + a3v * a3v * l3 * m3 * Math.cos(a2a - a3a));
+            const a3_a_den = l3 * (2 * m2 + 2 * m3 - m3 * Math.cos(2 * a2a - 2 * a3a));
+            let a3_a = a3_a_num / a3_a_den;
+            
+            a1_v += a1_a * timeStep;
+            a2_v += a2_a * timeStep;
+            a3_v += a3_a * timeStep;
+            
+            a1 += a1_v * timeStep;
+            a2 += a2_v * timeStep;
+            a3 += a3_v * timeStep;
+
+            a1_v *= 0.985;
+            a2_v *= 0.985;
+            a3_v *= 0.985;
+
+            const p1 = {
+                x: origin.x + L1 * Math.sin(a1),
+                y: origin.y + L1 * Math.cos(a1)
+            };
+            const p2 = {
+                x: p1.x + L2 * Math.sin(a2),
+                y: p1.y + L2 * Math.cos(a2)
+            };
+            const p3 = {
+                x: p2.x + L3 * Math.sin(a3),
+                y: p2.y + L3 * Math.cos(a3)
+            };
+
+            trails[0].push(p1);
+            trails[1].push(p2);
+            trails[2].push(p3);
+
+            if (trails[0].length > maxTrailLength) trails[0].shift();
+            if (trails[1].length > maxTrailLength) trails[1].shift();
+            if (trails[2].length > maxTrailLength) trails[2].shift();
+
+            trails.forEach((trail, i) => {
+                ctx.beginPath();
+                if (trail.length > 0) {
+                    ctx.moveTo(trail[0].x, trail[0].y);
+                    for (let j = 1; j < trail.length; j++) {
+                        const alpha = j / trail.length;
+                        const [r, g, b] = [
+                            parseInt(colors[i].slice(1, 3), 16),
+                            parseInt(colors[i].slice(3, 5), 16),
+                            parseInt(colors[i].slice(5, 7), 16)
+                        ];
+                        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                        ctx.lineWidth = 2;
+                        ctx.lineTo(trail[j].x, trail[j].y);
+                        ctx.stroke();
+                    }
+                }
+            });
+
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#fff';
+            ctx.beginPath();
+            ctx.moveTo(origin.x, origin.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.stroke();
+            
+            ctx.fillStyle = colors[0];
+            ctx.beginPath();
+            ctx.arc(p1.x, p1.y, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = colors[1];
+            ctx.beginPath();
+            ctx.arc(p2.x, p2.y, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = colors[2];
+            ctx.beginPath();
+            ctx.arc(p3.x, p3.y, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
